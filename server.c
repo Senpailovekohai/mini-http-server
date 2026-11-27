@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include<string.h>
+#include<sys/time.h>
 #include<arpa/inet.h>
 #include <unistd.h>
 #include <sys/socket.h>
@@ -15,7 +16,8 @@ int server_fd = socket(AF_INET, SOCK_STREAM, 0);
 	}
 	printf("Socket is made!! File descriptor= %d\n", server_fd);
 
-
+	int opt=1;
+	setsockopt(server_fd, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
 	
 	struct sockaddr_in address;
 	address.sin_family =AF_INET;
@@ -50,21 +52,44 @@ int server_fd = socket(AF_INET, SOCK_STREAM, 0);
 	ntohs(client_addr.sin_port),
 	client_fd);
 
+	struct timeval tv;
+	tv.tv_sec = 5;
+	tv.tv_usec = 0;
+	setsockopt(client_fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+
 	char buffer[4096]={0};
 	ssize_t bytes= read(client_fd, buffer, sizeof(buffer) -1);
-	if (bytes>0){
-	printf("--------Request -----\n%s\n-----------\n",buffer);
-}
+	if (bytes<=0){
+	close(client_fd);
+	continue;
+	}
+	char method[16]= {0};
+	char path[256]={0};
+	sscanf(buffer, "%15s %255s", method, path);
+	printf("Method=%s, Path = %s\n",method, path);
 
-	char *response =
-	"HTTP/1.1 200 0K\r\n"
-	"Content-Type: text/html\r\n"
-	"\r\n"
-	"<h1>Hello from my C server!</h1>";
+	char *response;
+	if (strcmp(path, "/") == 0){
+ 		response=
+	 "HTTP/1.1 200 OK\r\n"
+       	 "Content-Type: text/html\r\n"
+       	 "\r\n"
+       	 "<h1>Home page!</h1><p><a href=\"/about\">About</a></p>";
+}	else if (strcmp(path, "/about")==0){
+		response =
+		"HTTP/1.1 200 OK\r\n"
+		"Content-Type: text/html\r\n"
+		"\r\n"
+		"<h1>About</h1><p> Yo server maile C ma lekheko ho!</p>";
+	} else {
+		response="HTTP/1.1 404 Not Found\r\n"
+                "Content-Type: text/html\r\n"
+                "\r\n"
+                "<h1>404 - Page bhetiyena</h1>";
+}
 	write(client_fd, response, strlen(response));
 	
-	close(client_fd);
-	
+	close(client_fd);	
 	
 }
 
